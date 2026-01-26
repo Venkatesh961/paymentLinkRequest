@@ -1,0 +1,108 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+   url      = env("DATABASE_URL")
+
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  OWNER
+  COWORKER
+}
+
+enum Currency {
+  USD
+  GBP
+  EUR
+}
+
+enum PaymentRequestStatus {
+  PENDING
+  LINK_GENERATED
+  COMPLETED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      UserRole @default(COWORKER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  paymentRequests PaymentRequest[]
+  wallet          Wallet?
+
+  @@index([email])
+  @@map("users")
+}
+
+model PaymentRequest {
+  id          String               @id @default(cuid())
+  clientName  String
+  description String
+  currency    Currency
+  amount      Decimal?             @db.Decimal(10, 2)
+  status      PaymentRequestStatus @default(PENDING)
+  
+  // Payoneer payment link (owner adds this manually)
+  payoneerPaymentLink String?
+  
+  // User who created the request
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  walletTransaction WalletTransaction?
+
+  @@index([createdById])
+  @@index([status])
+  @@index([createdAt])
+  @@map("payment_requests")
+}
+
+model Wallet {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  transactions WalletTransaction[]
+
+  @@map("wallets")
+}
+
+model WalletTransaction {
+  id       String   @id @default(cuid())
+  amount   Decimal  @db.Decimal(10, 2)
+  currency Currency
+  
+  // Link to payment request
+  paymentRequestId String         @unique
+  paymentRequest   PaymentRequest @relation(fields: [paymentRequestId], references: [id], onDelete: Cascade)
+  
+  // Wallet this transaction belongs to
+  walletId String
+  wallet   Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+
+  @@index([walletId])
+  @@index([currency])
+  @@index([createdAt])
+  @@map("wallet_transactions")
+}
