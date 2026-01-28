@@ -1,4 +1,59 @@
 'use server'
+import Decimal from 'decimal.js'
+// --- INR Manual Balance Actions ---
+export async function getINRBalance(userId?: string) {
+    const session = await auth()
+    if (!session?.user) return { success: false, error: 'Unauthorized' }
+
+    let targetUserId: string | undefined = userId
+    if (!targetUserId) {
+        if (session.user.role === 'OWNER') {
+            targetUserId = session.user.id
+        } else if (session.user.role === 'COWORKER') {
+            // Fetch coworker's adminId
+            const coworker = await prisma.user.findUnique({
+                where: { id: session.user.id },
+                select: { adminId: true },
+            })
+            if (!coworker?.adminId) return { success: false, error: 'No admin linked' }
+            targetUserId = coworker.adminId
+        }
+    }
+    if (!targetUserId) return { success: false, error: 'No wallet owner found' }
+    const wallet = await prisma.wallet.findUnique({ where: { userId: targetUserId } })
+    if (!wallet) return { success: false, error: 'Wallet not found' }
+    return {
+        success: true,
+        data: {
+            inrBalance: wallet.inrBalance,
+            inrUpdatedAt: wallet.inrUpdatedAt,
+            inrUpdatedById: wallet.inrUpdatedById,
+        }
+    }
+}
+
+export async function updateINRBalance(newBalance: number, userId?: string) {
+    const session = await auth()
+    if (!session?.user || session.user.role !== 'OWNER') return { success: false, error: 'Forbidden' }
+    if (isNaN(newBalance)) return { success: false, error: 'Invalid amount' }
+    const targetUserId = userId || session.user.id
+    const wallet = await prisma.wallet.findUnique({ where: { userId: targetUserId } })
+    if (!wallet) return { success: false, error: 'Wallet not found' }
+
+    // If you want to increment/decrement, pass a delta value (positive or negative)
+    // If you want to set, pass the new value and set isSet=true
+    // For now, let's increment by the value provided (can be negative for decrement)
+    await prisma.wallet.update({
+        where: { userId: targetUserId },
+        data: {
+            inrBalance: { increment: newBalance },
+            inrUpdatedById: session.user.id,
+            inrUpdatedAt: new Date(),
+        }
+    })
+    return { success: true }
+}
+
 
 import { prisma } from '@/lib/db'
 import { auth } from '@/lib/auth'
@@ -11,14 +66,24 @@ interface BalanceByCurrency {
 
 export async function getWalletBalance() {
     try {
-        const session = await auth()
+        const session = await auth();
+        if (!session?.user) {
+            return { success: false, error: 'Unauthorized' };
+        }
 
-        if (!session?.user || session.user.role !== 'OWNER') {
-            return { success: false, error: 'Only owners can view wallet balance' }
+        // Determine whose wallet to show: admin's for coworker, own for admin
+        let targetUserId = session.user.id;
+        if (session.user.role === 'COWORKER') {
+            const coworker = await prisma.user.findUnique({
+                where: { id: session.user.id },
+                select: { adminId: true },
+            });
+            if (!coworker?.adminId) return { success: false, error: 'No admin linked' };
+            targetUserId = coworker.adminId;
         }
 
         const wallet = await prisma.wallet.findUnique({
-            where: { userId: session.user.id },
+            where: { userId: targetUserId },
             include: {
                 transactions: {
                     select: {
@@ -27,36 +92,29 @@ export async function getWalletBalance() {
                     },
                 },
             },
-        })
+        });
 
         if (!wallet) {
-            return { success: false, error: 'Wallet not found' }
+            return { success: false, error: 'Wallet not found' };
         }
 
         // Calculate balance by currency
-        const balanceMap = new Map<Currency, number>()
+        const balanceMap = new Map<Currency, number>();
+        balanceMap.set(Currency.USD, 0);
+        balanceMap.set(Currency.GBP, 0);
+        balanceMap.set(Currency.EUR, 0);
 
-        // Initialize with 0 for all currencies
-        balanceMap.set(Currency.USD, 0)
-        balanceMap.set(Currency.GBP, 0)
-        balanceMap.set(Currency.EUR, 0)
-
-        // Sum up transactions by currency
-        wallet.transactions.forEach((transaction) => {
-            const currentBalance = balanceMap.get(transaction.currency) || 0
-            const amount = typeof transaction.amount === 'number'
+        wallet.transactions.forEach((transaction: { amount: number | string; currency: Currency }) => {
+            const currentBalance: number = balanceMap.get(transaction.currency) || 0;
+            const amount: number = typeof transaction.amount === 'number'
                 ? transaction.amount
-                : parseFloat(transaction.amount.toString())
-            balanceMap.set(transaction.currency, currentBalance + amount)
-        })
+                : parseFloat(transaction.amount.toString());
+            balanceMap.set(transaction.currency, currentBalance + amount);
+        });
 
-        // Convert to array
         const balances: BalanceByCurrency[] = Array.from(balanceMap.entries()).map(
-            ([currency, balance]) => ({
-                currency,
-                balance,
-            })
-        )
+            ([currency, balance]) => ({ currency, balance })
+        );
 
         return {
             success: true,
@@ -64,10 +122,10 @@ export async function getWalletBalance() {
                 balances,
                 totalTransactions: wallet.transactions.length,
             },
-        }
+        };
     } catch (error) {
-        console.error('Error fetching wallet balance:', error)
-        return { success: false, error: 'Failed to fetch wallet balance' }
+        console.error('Error fetching wallet balance:', error);
+        return { success: false, error: 'Failed to fetch wallet balance' };
     }
 }
 
@@ -75,8 +133,8 @@ export async function getWalletTransactions(limit: number = 10, offset: number =
     try {
         const session = await auth()
 
-        if (!session?.user || session.user.role !== 'OWNER') {
-            return { success: false, error: 'Only owners can view wallet transactions' }
+        if (!session?.user) {
+            return { success: false, error: 'Unauthorized' }
         }
 
         const wallet = await prisma.wallet.findUnique({
@@ -127,18 +185,18 @@ export async function getWalletAnalytics() {
     try {
         const session = await auth()
 
-        if (!session?.user || session.user.role !== 'OWNER') {
-            return { success: false, error: 'Only owners can view wallet analytics' }
+        if (!session?.user) {
+            return { success: false, error: 'Unauthorized' }
         }
 
         const [completedRequests, pendingRequests, totalRequests, wallet] = await Promise.all([
             prisma.paymentRequest.count({
-                where: { status: 'COMPLETED' },
+                where: { status: 'COMPLETED', createdById: session.user.id },
             }),
             prisma.paymentRequest.count({
-                where: { status: { in: ['PENDING', 'LINK_GENERATED'] } },
+                where: { status: { in: ['PENDING', 'LINK_GENERATED'] }, createdById: session.user.id },
             }),
-            prisma.paymentRequest.count(),
+            prisma.paymentRequest.count({ where: { createdById: session.user.id } }),
             prisma.wallet.findUnique({
                 where: { userId: session.user.id },
                 include: {
@@ -161,11 +219,11 @@ export async function getWalletAnalytics() {
         earnedMap.set(Currency.GBP, 0)
         earnedMap.set(Currency.EUR, 0)
 
-        wallet?.transactions.forEach((transaction) => {
-            const currentEarned = earnedMap.get(transaction.currency) || 0
-            const amount = typeof transaction.amount === 'number'
-                ? transaction.amount
-                : parseFloat(transaction.amount.toString())
+        wallet?.transactions.forEach((transaction: { amount: number | string; currency: Currency; createdAt: Date }) => {
+            const currentEarned: number = earnedMap.get(transaction.currency) || 0
+            const amount: number = typeof transaction.amount === 'number'
+            ? transaction.amount
+            : parseFloat(transaction.amount.toString())
             earnedMap.set(transaction.currency, currentEarned + amount)
         })
 

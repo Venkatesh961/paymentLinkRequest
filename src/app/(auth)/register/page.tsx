@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 import { registerUser } from '@/actions/auth'
 
 export default function RegisterPage() {
+
     const router = useRouter()
     const [isLoading, setIsLoading] = useState(false)
     const [formData, setFormData] = useState({
@@ -20,7 +21,19 @@ export default function RegisterPage() {
         password: '',
         confirmPassword: '',
         role: 'COWORKER' as 'OWNER' | 'COWORKER',
+        adminId: '',
     })
+
+    // Fetch admins for coworker registration (client-side)
+    const [admins, setAdmins] = useState<any[]>([]);
+    useEffect(() => {
+        if (formData.role === 'COWORKER') {
+            fetch('/api/admins')
+                .then(res => res.json())
+                .then(setAdmins)
+                .catch(() => setAdmins([]));
+        }
+    }, [formData.role]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -38,6 +51,7 @@ export default function RegisterPage() {
                 email: formData.email,
                 password: formData.password,
                 role: formData.role,
+                adminId: formData.role === 'COWORKER' ? formData.adminId : undefined,
             })
 
             if (result.success) {
@@ -67,7 +81,7 @@ export default function RegisterPage() {
                         Create Account
                     </CardTitle>
                     <CardDescription className="text-center">
-                        Register for Payoneer Link Manager
+                        Register for Payment Link Manager
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -105,7 +119,7 @@ export default function RegisterPage() {
                             <Select
                                 value={formData.role}
                                 onValueChange={(value: 'OWNER' | 'COWORKER') =>
-                                    setFormData({ ...formData, role: value })
+                                    setFormData({ ...formData, role: value, adminId: '' })
                                 }
                                 disabled={isLoading}
                             >
@@ -118,6 +132,27 @@ export default function RegisterPage() {
                                 </SelectContent>
                             </Select>
                         </div>
+                        {formData.role === 'COWORKER' && (
+                            <div className="space-y-2">
+                                <Label htmlFor="adminId">Select Admin</Label>
+                                <Select
+                                    value={formData.adminId}
+                                    onValueChange={(value: string) => setFormData({ ...formData, adminId: value })}
+                                    disabled={isLoading}
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select an admin" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {admins.map((admin: any) => (
+                                            <SelectItem key={admin.id} value={admin.id}>
+                                                {admin.name} ({admin.email})
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
                         <div className="space-y-2">
                             <Label htmlFor="password">Password</Label>
                             <Input

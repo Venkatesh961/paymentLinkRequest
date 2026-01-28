@@ -78,8 +78,11 @@ export function CreateRequestDialog() {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button>
-                    <PlusCircle className="mr-2 h-4 w-4" />
+                <Button
+                    className="bg-gradient-to-br from-blue-600 to-indigo-500 text-white rounded-2xl shadow-md px-6 py-3 text-base font-bold flex items-center gap-2 transition-transform duration-150 hover:scale-105 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-blue-400"
+                    size="lg"
+                >
+                    <PlusCircle className="h-6 w-6 mr-2" />
                     Create Request
                 </Button>
             </DialogTrigger>
@@ -87,7 +90,7 @@ export function CreateRequestDialog() {
                 <DialogHeader>
                     <DialogTitle>Create Payment Request</DialogTitle>
                     <DialogDescription>
-                        Submit a new payment link request. The owner will generate and add the Payoneer link.
+                        Submit a new payment link request. The owner will generate and add the Payment link.
                     </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">

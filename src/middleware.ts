@@ -30,12 +30,7 @@ export async function middleware(request: NextRequest) {
         return NextResponse.redirect(new URL('/dashboard', request.url))
     }
 
-    // Owner-only routes
-    const isOwnerOnlyRoute = pathname.startsWith('/wallet')
-
-    if (session && isOwnerOnlyRoute && session.user.role !== 'OWNER') {
-        return NextResponse.redirect(new URL('/dashboard', request.url))
-    }
+    // (Removed owner-only restriction for /wallet route to allow coworkers access)
 
     return NextResponse.next()
 }

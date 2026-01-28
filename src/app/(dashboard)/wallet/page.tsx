@@ -1,43 +1,96 @@
 import { auth } from '@/lib/auth'
 import { redirect } from 'next/navigation'
-import { getWalletBalance, getWalletTransactions, getWalletAnalytics } from '@/actions/wallet'
+import {
+  getWalletBalance,
+  getWalletTransactions,
+  getWalletAnalytics,
+} from '@/actions/wallet'
 import { WalletOverview } from '@/components/dashboard/wallet-overview'
+import { INRWalletCard } from '@/components/dashboard/inr-wallet-card'
+import { getINRBalance } from '@/actions/wallet'
 import { TransactionHistory } from '@/components/dashboard/transaction-history'
 import { WalletAnalytics } from '@/components/dashboard/wallet-analytics'
 
-export const dynamic = 'force-dynamic'
 
 export default async function WalletPage() {
-    const session = await auth()
+  const session = await auth()
 
-    if (!session || session.user.role !== 'OWNER') {
-        redirect('/dashboard')
-    }
+  if (!session) {
+    redirect('/login')
+  }
 
-    const [balanceResult, transactionsResult, analyticsResult] = await Promise.all([
-        getWalletBalance(),
-        getWalletTransactions(10, 0),
-        getWalletAnalytics(),
-    ])
+  const [balanceResult, transactionsResult, analyticsResult, inrResult] = await Promise.all([
+    getWalletBalance(),
+    getWalletTransactions(10, 0),
+    getWalletAnalytics(),
+    getINRBalance(),
+  ])
 
-    const balances = balanceResult.success ? balanceResult.data.balances : []
-    const transactions = transactionsResult.success ? transactionsResult.data.transactions : []
-    const analytics = analyticsResult.success ? analyticsResult.data : null
+  const balances =
+    balanceResult.success && balanceResult.data
+      ? balanceResult.data.balances
+      : []
 
-    return (
-        <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold tracking-tight">Wallet Dashboard</h1>
-                <p className="text-muted-foreground mt-1">
-                    Track your earnings and transaction history
-                </p>
-            </div>
+  const transactions =
+    transactionsResult.success && transactionsResult.data
+      ? transactionsResult.data.transactions
+      : []
 
-            <WalletOverview balances={balances} />
+  const analytics =
+    analyticsResult.success && analyticsResult.data
+      ? analyticsResult.data
+      : null
 
-            {analytics && <WalletAnalytics analytics={analytics} />}
+  const inrBalance = inrResult.success && inrResult.data ? Number(inrResult.data.inrBalance) : 0
+  const inrUpdatedAt = inrResult.success && inrResult.data ? inrResult.data.inrUpdatedAt : ''
+  const isAdmin = session.user.role === 'OWNER'
 
-            <TransactionHistory transactions={transactions} />
+  return (
+    <div className="min-h-screen bg-neutral-50 px-6 py-8 md:px-10 space-y-10">
+      {/* Header */}
+      <header className="space-y-1">
+        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-gray-900">
+          Wallet
+        </h1>
+        <p className="text-sm md:text-base text-gray-500">
+          Overview of balances and recent transactions
+        </p>
+      </header>
+
+
+      {/* INR Manual Balance Card */}
+      <INRWalletCard isAdmin={isAdmin} />
+
+      {/* Wallet Balances */}
+      <section className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
+        <WalletOverview balances={balances} />
+      </section>
+
+      {/* Currency Conversion Chart */}
+     
+
+      {/* Analytics */}
+      {analytics && (
+        <section className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
+          <WalletAnalytics analytics={analytics} />
+        </section>
+      )}
+
+      {/* Transactions */}
+      <section className="rounded-2xl bg-white shadow-sm ring-1 ring-gray-200">
+        <div className="border-b px-6 py-4">
+          <h2 className="text-base font-semibold text-gray-900">
+            Transaction history
+          </h2>
+          <p className="text-sm text-gray-500">
+            Latest completed payments
+          </p>
         </div>
-    )
+
+        <div className="p-4 md:p-6">
+          <TransactionHistory transactions={transactions} />
+        </div>
+      </section>
+    </div>
+  )
 }

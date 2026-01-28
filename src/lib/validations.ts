@@ -12,6 +12,7 @@ export const registerSchema = z.object({
         .regex(/[0-9]/, 'Password must contain at least one number')
         .regex(/[@$!%*?&#]/, 'Password must contain at least one special character'),
     role: z.enum(['OWNER', 'COWORKER']).default('COWORKER'),
+    adminId: z.string().cuid().optional(), // Only for coworkers
 })
 
 export const loginSchema = z.object({

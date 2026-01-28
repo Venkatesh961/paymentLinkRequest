@@ -19,7 +19,7 @@ interface DashboardSidebarProps {
 const navigation = [
     { name: 'Dashboard', href: '/dashboard', icon: Home, roles: ['OWNER', 'COWORKER'] },
     { name: 'Payment Requests', href: '/requests', icon: FileText, roles: ['OWNER', 'COWORKER'] },
-    { name: 'Wallet', href: '/wallet', icon: Wallet, roles: ['OWNER'] },
+    { name: 'Wallet', href: '/wallet', icon: Wallet, roles: ['OWNER', 'COWORKER'] },
     { name: 'Profile', href: '/profile', icon: User, roles: ['OWNER', 'COWORKER'] },
 ]
 
@@ -36,7 +36,7 @@ export function DashboardSidebar({ user }: DashboardSidebarProps) {
                 <div className="flex h-16 shrink-0 items-center border-b">
                     <div className="flex items-center gap-2">
                         <div className="h-8 w-8 rounded-md bg-gradient-to-br from-blue-500 to-indigo-600" />
-                        <span className="text-lg font-bold text-gray-900">Payoneer</span>
+                        <span className="text-lg font-bold text-gray-900">Payment</span>
                     </div>
                 </div>
                 <nav className="flex flex-1 flex-col">

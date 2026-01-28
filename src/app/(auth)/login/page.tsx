@@ -55,7 +55,7 @@ export default function LoginPage() {
                         Welcome Back
                     </CardTitle>
                     <CardDescription className="text-center">
-                        Sign in to your Payoneer Link Manager account
+                        Sign in to your Payment Link Manager account
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -100,11 +100,7 @@ export default function LoginPage() {
                             Register
                         </Link>
                     </div>
-                    <div className="text-xs text-muted-foreground text-center mt-4">
-                        <p>Demo Credentials:</p>
-                        <p>Admin: admin@payoneer-app.com / Admin@123</p>
-                        <p>Co-worker: coworker@payoneer-app.com / Coworker@123</p>
-                    </div>
+                 
                 </CardFooter>
             </Card>
         </div>

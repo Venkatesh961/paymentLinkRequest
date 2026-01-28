@@ -25,22 +25,26 @@ export async function registerUser(data: RegisterInput) {
         // Hash password
         const hashedPassword = await bcrypt.hash(validated.password, 10)
 
-        // Create user
+
+        // Create user (set adminId for coworkers)
         const user = await prisma.user.create({
             data: {
                 name: validated.name,
                 email: validated.email,
                 password: hashedPassword,
                 role: validated.role as UserRole,
+                adminId: validated.role === 'COWORKER' ? validated.adminId : undefined,
             },
         })
 
-        // Create wallet for the user
-        await prisma.wallet.create({
-            data: {
-                userId: user.id,
-            },
-        })
+        // Only create wallet for OWNER
+        if (validated.role === 'OWNER') {
+            await prisma.wallet.create({
+                data: {
+                    userId: user.id,
+                },
+            })
+        }
 
         return {
             success: true,

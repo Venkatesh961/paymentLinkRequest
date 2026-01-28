@@ -39,11 +39,19 @@ model User {
 
   // Relations
   paymentRequests PaymentRequest[]
-  wallet          Wallet?
+  wallet          Wallet? // Only for OWNER
+
+  // Coworker → Admin relationship
+  adminId   String? // For coworkers: references their admin
+  admin     User?   @relation("Coworkers", fields: [adminId], references: [id])
+  coworkers User[]  @relation("Coworkers")
+
+  inrUpdatedWallets Wallet[] @relation("INRUpdatedBy")
 
   @@index([email])
   @@map("users")
 }
+
 
 model PaymentRequest {
   id          String               @id @default(cuid())
@@ -64,7 +72,7 @@ model PaymentRequest {
   updatedAt DateTime @updatedAt
 
   // Relations
-  walletTransaction WalletTransaction?
+  walletTransaction WalletTransaction[]
 
   @@index([createdById])
   @@index([status])
@@ -74,11 +82,19 @@ model PaymentRequest {
 
 model Wallet {
   id     String @id @default(cuid())
-  userId String @unique
+  userId String @unique // Only admins
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // ----------------------------
+  // INR Manual Balance (Admin-managed)
+  // ----------------------------
+  inrBalance     Decimal   @default(0) @db.Decimal(14,2)
+  inrUpdatedAt   DateTime?
+  inrUpdatedById String?
+  inrUpdatedBy   User?     @relation("INRUpdatedBy", fields: [inrUpdatedById], references: [id])
 
   // Relations
   transactions WalletTransaction[]
@@ -86,13 +102,14 @@ model Wallet {
   @@map("wallets")
 }
 
+
 model WalletTransaction {
   id       String   @id @default(cuid())
   amount   Decimal  @db.Decimal(10, 2)
   currency Currency
   
   // Link to payment request
-  paymentRequestId String         @unique
+  paymentRequestId String 
   paymentRequest   PaymentRequest @relation(fields: [paymentRequestId], references: [id], onDelete: Cascade)
   
   // Wallet this transaction belongs to

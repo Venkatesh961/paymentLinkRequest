@@ -15,15 +15,14 @@ export default async function RequestsPage() {
     }
 
     const result = await getPaymentRequests()
-
     const requests = result.success ? result.data : []
 
     return (
-        <div className="space-y-6">
-            <div className="flex items-center justify-between">
+        <div className="space-y-10 bg-[#f7f8fa] min-h-screen px-4 py-8 md:px-10">
+            <div className="flex items-center justify-between mb-2">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">Payment Requests</h1>
-                    <p className="text-muted-foreground mt-1">
+                    <h1 className="text-4xl font-extrabold tracking-tight text-gray-900 mb-1">Payment Requests</h1>
+                    <p className="text-lg text-gray-500">
                         {session.user.role === 'OWNER'
                             ? 'Manage all payment link requests from your team'
                             : 'Create and track your payment link requests'}
@@ -32,12 +31,12 @@ export default async function RequestsPage() {
                 {session.user.role === 'COWORKER' && <CreateRequestDialog />}
             </div>
 
-            <Card>
+            <Card className="rounded-2xl shadow-sm border border-gray-200 bg-white transition hover:shadow-md">
                 <CardHeader>
-                    <CardTitle>
+                    <CardTitle className="text-lg font-bold text-gray-800">
                         {session.user.role === 'OWNER' ? 'All Requests' : 'My Requests'}
                     </CardTitle>
-                    <CardDescription>
+                    <CardDescription className="text-gray-500">
                         {session.user.role === 'OWNER'
                             ? 'View and manage payment requests from all users'
                             : 'View and manage your payment requests'}

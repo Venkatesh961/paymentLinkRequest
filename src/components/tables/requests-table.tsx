@@ -22,7 +22,7 @@ import {
 import { Copy, MoreVertical, CheckCircle, Link as LinkIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { AddPaymentLinkDialog } from './add-payment-link-dialog'
-import { markRequestCompleted } from '@/actions/payment-requests'
+import { markRequestCompleted, deletePaymentRequest } from '@/actions/payment-requests'
 import { useRouter } from 'next/navigation'
 
 type PaymentRequestWithUser = PaymentRequest & {
@@ -71,6 +71,26 @@ export function RequestsTable({ requests, userRole, userId }: RequestsTableProps
                 router.refresh()
             } else {
                 toast.error('Failed to mark as completed', {
+                    description: result.error,
+                })
+            }
+        } catch (error) {
+            toast.error('An error occurred')
+        } finally {
+            setLoadingId(null)
+        }
+    }
+
+
+    const handleDelete = async (requestId: string) => {
+        setLoadingId(requestId)
+        try {
+            const result = await deletePaymentRequest(requestId)
+            if (result.success) {
+                toast.success('Request deleted')
+                router.refresh()
+            } else {
+                toast.error('Failed to delete request', {
                     description: result.error,
                 })
             }
@@ -172,6 +192,16 @@ export function RequestsTable({ requests, userRole, userId }: RequestsTableProps
                                                         {loadingId === request.id ? 'Marking...' : 'Mark as Completed'}
                                                     </DropdownMenuItem>
                                                 )}
+
+                                            {/* Delete button for owner (all requests) and coworker (their own, if pending) */}
+                                            {((userRole === 'OWNER') || (request.createdById === userId && request.status === 'PENDING')) && (
+                                                <DropdownMenuItem
+                                                    onClick={() => handleDelete(request.id)}
+                                                    disabled={loadingId === request.id}
+                                                >
+                                                    <span className="text-red-600">Delete</span>
+                                                </DropdownMenuItem>
+                                            )}
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </TableCell>

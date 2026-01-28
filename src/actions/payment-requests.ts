@@ -215,32 +215,62 @@ export async function markRequestCompleted(data: MarkRequestCompletedInput) {
         }
 
         // Start transaction
-        const result = await prisma.$transaction(async (tx) => {
+        const result = await prisma.$transaction(async (tx: typeof prisma) => {
             // Update request status
             const updatedRequest = await tx.paymentRequest.update({
                 where: { id: validated.requestId },
                 data: { status: PaymentRequestStatus.COMPLETED },
             })
 
-            // Get user's wallet
-            const wallet = await tx.wallet.findUnique({
-                where: { userId: session.user.id },
+            // Fetch the updated request (now status is COMPLETED)
+            const completedRequest = await tx.paymentRequest.findUnique({
+                where: { id: validated.requestId },
             })
 
-            if (!wallet) {
-                throw new Error('Wallet not found')
+            // Find the OWNER user
+            const owner = await tx.user.findFirst({
+                where: { role: 'OWNER' },
+            })
+
+            if (!owner) {
+                throw new Error('Owner not found')
             }
 
-            // Create wallet transaction only if amount is specified
-            if (request.amount) {
+            // Get owner's wallet
+            const ownerWallet = await tx.wallet.findUnique({
+                where: { userId: owner.id },
+            })
+
+            if (!ownerWallet) {
+                throw new Error('Owner wallet not found')
+            }
+
+            // Get coworker's wallet
+            const coworkerWallet = await tx.wallet.findUnique({
+                where: { userId: completedRequest?.createdById },
+            })
+
+            // Create wallet transaction for owner if amount is specified
+            if (completedRequest && completedRequest.amount) {
                 await tx.walletTransaction.create({
                     data: {
-                        amount: request.amount,
-                        currency: request.currency,
-                        paymentRequestId: request.id,
-                        walletId: wallet.id,
+                        amount: completedRequest.amount,
+                        currency: completedRequest.currency,
+                        paymentRequestId: completedRequest.id,
+                        walletId: ownerWallet.id,
                     },
                 })
+                // Also create wallet transaction for coworker if wallet exists
+                if (coworkerWallet) {
+                    await tx.walletTransaction.create({
+                        data: {
+                            amount: completedRequest.amount,
+                            currency: completedRequest.currency,
+                            paymentRequestId: completedRequest.id,
+                            walletId: coworkerWallet.id,
+                        },
+                    })
+                }
             }
 
             return updatedRequest

@@ -6,8 +6,8 @@ import { Toaster } from '@/components/ui/sonner'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-    title: 'Payoneer Link Manager',
-    description: 'Manage Payoneer payment link requests and track earnings',
+    title: 'Payment Link Manager',
+    description: 'Manage payment link requests and track earnings',
 }
 
 export default function RootLayout({

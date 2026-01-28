@@ -2,194 +2,210 @@ import { auth } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { getPaymentRequests } from '@/actions/payment-requests'
 import { getWalletBalance } from '@/actions/wallet'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import Link from 'next/link'
 import { formatCurrency, formatDate } from '@/lib/utils'
-import { ArrowRight, FileText, Wallet as WalletIcon, TrendingUp } from 'lucide-react'
+import { ArrowRight, FileText, Wallet as WalletIcon } from 'lucide-react'
+import { CopyLinkButton } from '@/components/ui/copy-link-button'
 
 export const dynamic = 'force-dynamic'
 
-export default async function DashboardPage() {
-    const session = await auth()
+type PaymentStatus = 'PENDING' | 'LINK_GENERATED' | 'COMPLETED'
 
-    if (!session) {
-        redirect('/login')
-    }
-
-    const requestsResult = await getPaymentRequests()
-    const requests = requestsResult.success ? requestsResult.data : []
-
-    // Get summary data
-    const pendingCount = requests.filter((r) => r.status === 'PENDING').length
-    const linkGeneratedCount = requests.filter((r) => r.status === 'LINK_GENERATED').length
-    const completedCount = requests.filter((r) => r.status === 'COMPLETED').length
-
-    // Get wallet data for owners
-    let walletData = null
-    if (session.user.role === 'OWNER') {
-        const balanceResult = await getWalletBalance()
-        if (balanceResult.success) {
-            walletData = balanceResult.data
-        }
-    }
-
-    return (
-        <div className="space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold tracking-tight">
-                    Welcome back, {session.user.name}!
-                </h1>
-                <p className="text-muted-foreground mt-1">
-                    {session.user.role === 'OWNER'
-                        ? 'Manage payment requests and track earnings'
-                        : 'Create and track your payment requests'}
-                </p>
-            </div>
-
-            {/* Stats Overview */}
-            <div className="grid gap-4 md:grid-cols-3">
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Pending Requests</CardTitle>
-                        <FileText className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{pendingCount}</div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            Awaiting payment link
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Link Generated</CardTitle>
-                        <TrendingUp className="h-4 w-4 text-blue-600" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{linkGeneratedCount}</div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            Ready for payment
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Completed</CardTitle>
-                        <div className="h-4 w-4 rounded-full bg-green-500" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{completedCount}</div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            Successfully paid
-                        </p>
-                    </CardContent>
-                </Card>
-            </div>
-
-            {/* Wallet Overview for Owners */}
-            {session.user.role === 'OWNER' && walletData && (
-                <Card>
-                    <CardHeader>
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <CardTitle>Wallet Balance</CardTitle>
-                                <CardDescription>Your total earnings by currency</CardDescription>
-                            </div>
-                            <Link href="/wallet">
-                                <Button variant="outline">
-                                    View Wallet <ArrowRight className="ml-2 h-4 w-4" />
-                                </Button>
-                            </Link>
-                        </div>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="grid gap-4 md:grid-cols-3">
-                            {walletData.balances.map((balance) => (
-                                <div key={balance.currency} className="border rounded-lg p-4">
-                                    <p className="text-sm text-muted-foreground">{balance.currency}</p>
-                                    <p className="text-2xl font-bold mt-1">
-                                        {formatCurrency(balance.balance, balance.currency)}
-                                    </p>
-                                </div>
-                            ))}
-                        </div>
-                    </CardContent>
-                </Card>
-            )}
-
-            {/* Recent Requests */}
-            <Card>
-                <CardHeader>
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <CardTitle>Recent Requests</CardTitle>
-                            <CardDescription>
-                                {session.user.role === 'OWNER'
-                                    ? 'Latest payment requests from your team'
-                                    : 'Your recent payment requests'}
-                            </CardDescription>
-                        </div>
-                        <Link href="/requests">
-                            <Button variant="outline">
-                                View All <ArrowRight className="ml-2 h-4 w-4" />
-                            </Button>
-                        </Link>
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    {requests.length === 0 ? (
-                        <div className="text-center py-8">
-                            <p className="text-muted-foreground">No payment requests yet</p>
-                        </div>
-                    ) : (
-                        <div className="space-y-4">
-                            {requests.slice(0, 5).map((request) => (
-                                <div
-                                    key={request.id}
-                                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 transition-colors"
-                                >
-                                    <div className="flex-1">
-                                        <div className="flex items-center gap-2">
-                                            <p className="font-medium">{request.clientName}</p>
-                                            {request.status === 'PENDING' && (
-                                                <Badge variant="warning">Pending</Badge>
-                                            )}
-                                            {request.status === 'LINK_GENERATED' && (
-                                                <Badge variant="info">Link Generated</Badge>
-                                            )}
-                                            {request.status === 'COMPLETED' && (
-                                                <Badge variant="success">Completed</Badge>
-                                            )}
-                                        </div>
-                                        <p className="text-sm text-muted-foreground mt-1 max-w-md truncate">
-                                            {request.description}
-                                        </p>
-                                        {session.user.role === 'OWNER' && (
-                                            <p className="text-xs text-gray-500 mt-1">
-                                                By: {request.createdBy.name}
-                                            </p>
-                                        )}
-                                    </div>
-                                    <div className="text-right">
-                                        {request.amount && (
-                                            <p className="font-semibold">
-                                                {formatCurrency(request.amount.toString(), request.currency)}
-                                            </p>
-                                        )}
-                                        <p className="text-xs text-muted-foreground mt-1">
-                                            {formatDate(request.createdAt)}
-                                        </p>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
-        </div>
-    )
+interface PaymentRequest {
+  id: string
+  clientName: string
+  description: string | null
+  amount: number | null
+  currency: string
+  status: PaymentStatus
+  createdAt: Date
+  payoneerPaymentLink: string | null
+  createdBy: { name: string }
 }
+
+interface WalletBalance {
+  currency: string
+  balance: string
+}
+
+interface WalletData {
+  balances: WalletBalance[]
+}
+
+export default async function DashboardPage() {
+  const session = await auth()
+  if (!session) redirect('/login')
+
+  const requestsResult = await getPaymentRequests()
+  const requests: PaymentRequest[] =
+    requestsResult.success ? requestsResult.data : []
+
+  const pendingCount = requests.filter(r => r.status === 'PENDING').length
+  const linkGeneratedCount = requests.filter(r => r.status === 'LINK_GENERATED').length
+  const completedCount = requests.filter(r => r.status === 'COMPLETED').length
+
+  let walletData: WalletData | null = null
+  const balanceResult = await getWalletBalance()
+  if (balanceResult.success && balanceResult.data) {
+    walletData = {
+      balances: balanceResult.data.balances.map((b: any) => ({
+        currency: b.currency,
+        balance: b.balance.toString(),
+      })),
+    }
+  }
+
+  return (
+    <div className="space-y-10 bg-[#f7f8fa] min-h-screen px-4 py-8 md:px-10">
+      {/* Header */}
+      <div>
+        <h1 className="text-4xl font-extrabold tracking-tight text-gray-900 mb-1">
+          Welcome back, {session.user.name}!
+        </h1>
+        <p className="text-lg text-gray-500">
+          {session.user.role === 'OWNER'
+            ? 'Manage payment requests and track earnings'
+            : 'Create and track your payment requests'}
+        </p>
+      </div>
+
+      {/* Stats */}
+      <div className="grid gap-6 md:grid-cols-3">
+        <StatCard title="Pending" value={pendingCount} icon={<FileText className="h-5 w-5 text-amber-500" />} />
+        <StatCard title="Link Generated" value={linkGeneratedCount} icon={<ArrowRight className="h-5 w-5 text-blue-600" />} />
+        <StatCard title="Completed" value={completedCount} icon={<WalletIcon className="h-5 w-5 text-green-600" />} />
+      </div>
+
+      {/* Wallet */}
+      {walletData && (
+        <Card className="rounded-2xl border border-gray-200 bg-white shadow-sm">
+          <CardHeader>
+            <CardTitle>Wallet</CardTitle>
+            <CardDescription>Your current balances</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 md:grid-cols-3">
+              {walletData.balances.map(balance => (
+                <div
+                  key={balance.currency}
+                  className="rounded-2xl border bg-gray-50 p-4"
+                >
+                  <p className="text-xs font-medium text-gray-500 uppercase">
+                    {balance.currency}
+                  </p>
+                  <p className="text-2xl font-extrabold text-gray-900">
+                    {formatCurrency(balance.balance, balance.currency)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Recent Requests */}
+      <Card className="rounded-2xl border border-gray-200 bg-white shadow-sm">
+        <CardHeader>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle>Recent Requests</CardTitle>
+              <CardDescription>Your latest payment requests</CardDescription>
+            </div>
+            <Link href="/requests">
+              <Button variant="outline">
+                View All <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </Link>
+          </div>
+        </CardHeader>
+
+        <CardContent>
+          <div className="space-y-3">
+            {requests.slice(0, 5).map(request => (
+              <div
+                key={request.id}
+                className="grid grid-cols-[1fr_auto_1fr] items-center gap-6 p-4 rounded-2xl border bg-gray-50 hover:bg-blue-50/40 transition"
+              >
+                {/* LEFT */}
+                <div className="min-w-0">
+                  <p className="font-medium truncate">{request.clientName}</p>
+                  {request.description && (
+                    <p className="text-sm text-gray-500 truncate">
+                      {request.description}
+                    </p>
+                  )}
+                </div>
+
+                {/* CENTER */}
+                <div className="flex justify-center">
+                  {request.status === 'PENDING' && <Badge variant="warning">Pending</Badge>}
+                  {request.status === 'COMPLETED' && <Badge variant="success">Completed</Badge>}
+                  {request.status === 'LINK_GENERATED' && (
+                    <div className="flex flex-col items-center gap-2">
+                      <Badge variant="info">Link Generated</Badge>
+                      {request.payoneerPaymentLink && (
+                        <CopyLinkButton link={request.payoneerPaymentLink} />
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* RIGHT */}
+                <div className="flex flex-col items-end">
+                  {request.amount && (
+                    <p className="font-semibold">
+                      {formatCurrency(request.amount.toString(), request.currency)}
+                    </p>
+                  )}
+                  <p className="text-xs text-gray-500">
+                    {formatDate(request.createdAt)}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+/* Helper */
+function StatCard({
+  title,
+  value,
+  icon,
+}: {
+  title: string
+  value: number
+  icon: React.ReactNode
+}) {
+  return (
+    <Card className="rounded-2xl border border-gray-200 bg-white shadow-sm">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-sm font-medium text-gray-700">
+            {title}
+          </CardTitle>
+          <div className="text-gray-500">{icon}</div>
+        </div>
+      </CardHeader>
+
+      <CardContent>
+        <div className="text-3xl font-extrabold text-gray-900">
+          {value}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
